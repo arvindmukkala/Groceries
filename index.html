@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weekly Shopping List</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<meta name="theme-color" content="#0a7d5a">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#6b7480;--line:#e5e8ec;--accent:#0a7d5a;--accent-text:#fff;--chip:#e8f4ef;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101316;--card:#1a1f24;--text:#eef1f4;--muted:#98a2ad;--line:#2a3138;--accent:#3ac596;--accent-text:#06231a;--chip:#17342b}}
+:root[data-theme="dark"]{--bg:#101316;--card:#1a1f24;--text:#eef1f4;--muted:#98a2ad;--line:#2a3138;--accent:#3ac596;--accent-text:#06231a;--chip:#17342b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:26px;margin:8px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button{font:inherit;border-radius:12px;padding:11px 14px;cursor:pointer;background:var(--card);color:var(--text);border:1px solid var(--line)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+a.btn{font:inherit;border-radius:12px;padding:11px 14px;background:var(--card);color:var(--text);border:1px solid var(--line);text-decoration:none}
+.addrow{display:flex;gap:8px;margin-bottom:8px}.addrow input{margin:0;flex:1;min-width:0}
+.addrow select{font:inherit;padding:11px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);max-width:38%}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;padding:8px}
+.seg button.on{background:var(--card);font-weight:600}
+input[type=search],input[type=text]{width:100%;font:inherit;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-bottom:6px}
+.group{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:14px 0;overflow:hidden}
+.group h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0;padding:12px 16px 6px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--line)}
+.chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);padding:0;flex:none;display:grid;place-items:center;background:transparent;font-size:15px;line-height:1;color:var(--accent-text)}
+.done .chk{background:var(--accent);border-color:var(--accent)}
+.name{flex:1;word-break:break-word}
+.done .name{text-decoration:line-through;color:var(--muted)}
+.chip{font-size:12px;padding:5px 9px;border-radius:99px;background:var(--bg);color:var(--muted);flex:none;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.price{font-size:13px;text-decoration:none;color:var(--accent);background:var(--chip);padding:6px 10px;border-radius:99px;flex:none}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
+.sheet.open{display:flex}
+.panel{background:var(--bg);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:85%;overflow-y:auto}
+.panel .opt{display:block;width:100%;text-align:left;margin-bottom:8px}
+textarea{width:100%;height:180px;font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:var(--card);color:var(--text);margin:10px 0}
+.note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Shopping list</h1>
+  <div class="sub" id="sub">Nothing here yet</div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="actions">
+    <button class="primary" id="paste">Paste from Reminders</button>
+    <button id="manual">Edit list</button>
+    <button id="clear">Clear ticked</button>
+    <a class="btn" id="sync" href="#">Sync to Reminders</a>
+  </div>
+  <div class="addrow"><input type="text" id="addtext" placeholder="Add an item"><select id="addto" aria-label="Store"></select><button class="primary" id="addbtn">Add</button></div>
+  <div class="note" id="addmsg" style="min-height:18px;margin-bottom:6px"></div>
+  <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
+  <input type="search" id="q" placeholder="Search items">
+  <div id="list"></div>
+  <p class="note">Tap an item’s store tag to move it. The app remembers each item’s store. Tap Sync to Reminders to add new items there and remove ticked ones. <span style="opacity:.6">Version 13</span></p>
+</div>
+
+<div class="sheet" id="sheet"><div class="panel">
+  <strong>Paste your list</strong>
+  <div class="note" id="snote"></div>
+  <textarea id="ta" placeholder="Milk&#10;Tide liquid detergent&#10;Bananas"></textarea>
+  <div class="actions" style="margin:0"><button class="primary" id="save">Update list</button><button id="cancel">Cancel</button></div>
+</div></div>
+
+<div class="sheet" id="ssheet"><div class="panel">
+  <strong>Sync to Reminders</strong>
+  <div class="note" id="smsg" style="margin:6px 0"></div>
+  <textarea id="sout" readonly style="height:120px"></textarea>
+  <div class="actions" style="margin:0"><button class="primary" id="scopy">Copy again</button><button id="srun">Open shortcut</button></div>
+  <div class="actions" style="margin:8px 0 0"><button id="sclose">Close</button></div>
+</div></div>
+
+<div class="sheet" id="asheet"><div class="panel">
+  <strong id="atitle">Move to store</strong>
+  <div id="aopts" style="margin-top:12px"></div>
+  <input type="text" id="newstore" placeholder="New store name">
+  <div class="actions" style="margin:6px 0 0"><button class="primary" id="addstore">Add and move</button><button id="acancel">Cancel</button></div>
+</div></div>
+
+<script>
+const KEY = 'shoplist:v2';
+const SEED = ['Sam’s Club', 'Walmart', 'Suvidha', 'Indiaco', 'Spices Hut'];
+const CATS = [
+  ['Produce', ['apple','banana','orange','lemon','lime','onion','potato','tomato','garlic','ginger','spinach','lettuce','carrot','cucumber','pepper','grape','berry','berries','mango','avocado','coriander','cilantro','mint','salad','fruit','vegetable','broccoli','cabbage','mushroom','bendakaya','okra']],
+  ['Dairy & eggs', ['milk','cheese','butter','yogurt','yoghurt','curd','paneer','egg','cream','ghee']],
+  ['Meat & seafood', ['chicken','beef','pork','lamb','fish','shrimp','salmon','turkey','bacon','sausage','meat']],
+  ['Pantry', ['rice','flour','pasta','sugar','salt','oil','lentil','dal','bean','cereal','oats','bread','sauce','spice','tea','coffee','honey','noodle','atta','masala','peanut']],
+  ['Snacks & drinks', ['chip','cookie','biscuit','chocolate','snack','juice','soda','water','cracker','popcorn','candy','drink']],
+  ['Household', ['tide','detergent','laundry','soap','dish','towel','tissue','toilet','paper','trash','garbage','bag','sponge','cleaner','bleach','foil','wrap','battery','bulb','shampoo','toothpaste','deodorant','lotion','razor','freshner','freshener']]
+];
+let items = [], map = {}, stores = SEED.slice(), mode = 'store', pending = null, ts = 0, ops = {};
+const norm = s => s.replace(/[’‘`]/g, "'").trim().toLowerCase();
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function load(){
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (v){ items = v.items || []; map = v.map || {}; stores = v.stores || stores; mode = v.mode || 'store'; ts = v.ts || 0; ops = v.ops || {}; }
+  } catch(e){}
+}
+function snapshot(){ return { items, map, stores, mode, ts, ops }; }
+function save(){
+  ts = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch(e){}
+  cloudSave();
+}
+// Saves a private copy to the viewer's account so Safari, the Home Screen icon and the Claude app share one list.
+let cloudRef = null, cloudReady = false, cloudTimer = null;
+function cloudSave(){
+  if (!cloudRef || !cloudReady) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => { cloudRef.set(snapshot()).catch(() => {}); }, 800);
+}
+async function cloudInit(){
+  try {
+    if (typeof claude === 'undefined') return;
+    const user = await claude.use('user'), db = await claude.use('db');
+    if (!user || !db) return;
+    const id = await user.id(); if (!id) return;
+    const ref = db.doc('data/users/' + id + '/shop');
+    const snap = await ref.get();
+    const cached = !!(snap.metadata && snap.metadata.fromCache);
+    cloudRef = ref;
+    if (snap.exists) {
+      const r = JSON.parse(JSON.stringify(snap.data() || {}));
+      if ((r.ts || 0) >= ts) {
+        items = r.items || []; map = r.map || {}; stores = r.stores || stores; mode = r.mode || 'store'; ts = r.ts || 0; ops = r.ops || {};
+        try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch(e){}
+        render();
+      }
+      cloudReady = true;
+      if (ts > (r.ts || 0)) cloudSave();
+    } else if (!cached) {
+      cloudReady = true;
+      if (items.length || Object.keys(map).length) cloudSave();
+    }
+  } catch(e){}
+}
+function canon(name){
+  const n = norm(name);
+  let s = stores.find(x => norm(x) === n);
+  if (!s){ s = name.trim(); stores.push(s); }
+  return s;
+}
+function categorize(t){
+  const s = t.toLowerCase();
+  for (const [c, words] of CATS) if (words.some(w => s.includes(w))) return c;
+  return 'Other';
+}
+// Lines like "Walmart:" or "# Walmart" start a store section; "NA" placeholders are ignored.
+function parse(text){
+  const out = []; let cur = null;
+  for (const raw of text.split(/\r?\n/)){
+    let l = raw.trim(); if (!l) continue;
+    const h = l.match(/^#+\s*(.+)$/) || l.match(/^(.+?):$/);
+    if (h){ cur = h[1].trim(); continue; }
+    l = l.replace(/^[\s\-\*\u2022\u25CB\u25CF\u2610\u2611]+/, '').replace(/^\[[ xX]?\]\s*/, '').trim();
+    if (!l || /^(na|n\/a|-)$/i.test(l)) continue;
+    out.push({ text: l, store: cur });
+  }
+  return out;
+}
+function importText(text){
+  const rows = parse(text); if (!rows.length) return;
+  const old = new Map(items.map(i => [norm(i.text), i]));
+  const seen = new Set(); items = [];
+  for (const r of rows){
+    const k = norm(r.text); if (seen.has(k)) continue; seen.add(k);
+    if (r.store) map[k] = canon(r.store);
+    const prev = old.get(k);
+    items.push({ text: r.text, cat: categorize(r.text), done: prev ? prev.done : false });
+  }
+  ops = {};
+  save(); render();
+}
+function render(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const el = document.getElementById('list');
+  const total = items.length, done = items.filter(i => i.done).length;
+  document.getElementById('sub').textContent = total ? `${total - done} left · ${done} of ${total} done` : 'Nothing here yet';
+  document.getElementById('bar').style.width = total ? (done / total * 100) + '%' : '0';
+  updateSync(); fillAddTo();
+  document.getElementById('mStore').className = mode === 'store' ? 'on' : '';
+  document.getElementById('mAisle').className = mode === 'aisle' ? 'on' : '';
+  if (!total){ el.innerHTML = '<div class="empty">Your list is empty.<br>Run your Shortcut, then tap “Paste from Reminders”.</div>'; return; }
+  const storeOf = it => map[norm(it.text)] || 'Unsorted';
+  const order = mode === 'store' ? ['Unsorted', ...stores] : [...CATS.map(c => c[0]), 'Other'];
+  const keyOf = it => mode === 'store' ? storeOf(it) : it.cat;
+  let html = '';
+  for (const g of order){
+    const rows = items.map((it, idx) => ({ it, idx })).filter(r => keyOf(r.it) === g && r.it.text.toLowerCase().includes(q));
+    if (!rows.length) continue;
+    rows.sort((a, b) => a.it.done - b.it.done);
+    html += `<div class="group"><h2><span>${esc(g)}</span><span>${rows.filter(r => !r.it.done).length}</span></h2>`;
+    for (const { it, idx } of rows){
+      const url = 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(it.text);
+      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}</span><button class="chip" data-s="${idx}">${esc(storeOf(it))}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html || '<div class="empty">No matches.</div>';
+}
+// Pending changes for Reminders: ops[key] = { op: 'add' | 'remove', text }
+const SHORTCUT = 'Update Groceries';
+function toggleDone(it){
+  const k = norm(it.text);
+  it.done = !it.done;
+  if (it.done) { if (it.isNew) delete ops[k]; else ops[k] = { op: 'remove', text: it.text }; }
+  else { if (it.isNew) ops[k] = { op: 'add', text: it.text }; else delete ops[k]; }
+  save();
+}
+function addItem(){
+  const inp = document.getElementById('addtext'), msg = document.getElementById('addmsg'), t = inp.value.trim();
+  if (!t) { msg.textContent = 'Type an item first.'; return; }
+  const ex = items.find(i => norm(i.text) === norm(t));
+  if (ex) {
+    msg.textContent = '“' + ex.text + '” is already on your list.';
+    if (ex.done) { toggleDone(ex); render(); }
+    return;
+  }
+  items.push({ text: t, cat: categorize(t), done: false, isNew: true });
+  ops[norm(t)] = { op: 'add', text: t };
+  const st = document.getElementById('addto').value;
+  if (st && st !== 'Unsorted') map[norm(t)] = canon(st);
+  msg.textContent = 'Added “' + t + '”' + (st && st !== 'Unsorted' ? ' to ' + st : '') + '. Tap Sync to Reminders to send it.';
+  inp.value = ''; save(); render();
+}
+function syncLines(){ return Object.values(ops).map(o => (o.op === 'add' ? '+ ' : '- ') + o.text); }
+function updateSync(){
+  const a = document.getElementById('sync'), lines = syncLines();
+  a.textContent = lines.length ? `Sync to Reminders (${lines.length})` : 'Sync to Reminders';
+  a.href = lines.length ? 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + encodeURIComponent(lines.join('\n')) : '#';
+}
+async function copyChanges(){
+  const text = lastSent, msg = document.getElementById('smsg');
+  try {
+    await navigator.clipboard.writeText(text);
+    msg.textContent = 'Changes copied. Run the Update Groceries shortcut to apply them.';
+  } catch (e) {
+    msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy. Then run the shortcut.';
+    const o = document.getElementById('sout'); o.focus(); o.select();
+  }
+}
+function shareChanges(){
+  window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT);
+}
+let lastSent = '';
+try { lastSent = localStorage.getItem('shoplist:last') || ''; } catch (e) {}
+const shortcutUrl = () => 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT);
+document.getElementById('sync').addEventListener('click', e => {
+  e.preventDefault();
+  if (!Object.keys(ops).length) return;
+  lastSent = syncLines().join('\n');
+  try { localStorage.setItem('shoplist:last', lastSent); } catch (err) {}
+  document.getElementById('sout').value = lastSent;
+  document.getElementById('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
+  document.getElementById('ssheet').classList.add('open');
+  ops = {}; items.forEach(i => delete i.isNew); save(); render();
+  const msg = document.getElementById('smsg');
+  const fail = () => { msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy, then tap Open shortcut.'; };
+  try { navigator.clipboard.writeText(lastSent).then(shareChanges, fail); } catch (err) { fail(); }
+});
+document.getElementById('srun').addEventListener('click', shareChanges);
+document.getElementById('scopy').addEventListener('click', copyChanges);
+document.getElementById('sclose').addEventListener('click', () => document.getElementById('ssheet').classList.remove('open'));
+
+document.getElementById('addbtn').addEventListener('click', () => {
+  const m = document.getElementById('addmsg'); m.textContent = 'Adding…';
+  try { addItem(); } catch (err) { m.textContent = 'Error: ' + err.message; }
+});
+document.getElementById('addtext').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+function fillAddTo(){
+  const s = document.getElementById('addto'), cur = s.value, opts = ['Unsorted', ...stores];
+  s.innerHTML = opts.map(o => `<option>${esc(o)}</option>`).join('');
+  if (opts.includes(cur)) s.value = cur;
+}
+function openAssign(idx){
+  pending = idx;
+  document.getElementById('atitle').textContent = 'Move “' + items[idx].text + '” to';
+  const opts = ['Unsorted', ...stores];
+  document.getElementById('aopts').innerHTML = opts.map((s, n) => `<button class="opt" data-n="${n}">${esc(s)}</button>`).join('');
+  document.getElementById('newstore').value = '';
+  document.getElementById('asheet').classList.add('open');
+}
+function assign(store){
+  const k = norm(items[pending].text);
+  if (store === 'Unsorted') delete map[k]; else map[k] = canon(store);
+  save(); render(); document.getElementById('asheet').classList.remove('open');
+}
+document.getElementById('list').addEventListener('click', e => {
+  const c = e.target.closest('.chk');
+  if (c){ toggleDone(items[+c.dataset.i]); render(); return; }
+  const s = e.target.closest('.chip');
+  if (s) openAssign(+s.dataset.s);
+});
+document.getElementById('aopts').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  assign(['Unsorted', ...stores][+b.dataset.n]);
+});
+document.getElementById('addstore').addEventListener('click', () => {
+  const v = document.getElementById('newstore').value.trim(); if (v) assign(v);
+});
+document.getElementById('acancel').addEventListener('click', () => document.getElementById('asheet').classList.remove('open'));
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('mStore').addEventListener('click', () => { mode = 'store'; save(); render(); });
+document.getElementById('mAisle').addEventListener('click', () => { mode = 'aisle'; save(); render(); });
+document.getElementById('clear').addEventListener('click', () => { items = items.filter(i => !i.done); save(); render(); });
+
+const sheet = document.getElementById('sheet'), ta = document.getElementById('ta'), snote = document.getElementById('snote');
+const NOTE = 'One item per line. Items missing from this list are removed. “Walmart:” on its own line starts a store section.';
+function openSheet(){ snote.textContent = NOTE; ta.value = items.map(i => i.text).join('\n'); sheet.classList.add('open'); }
+document.getElementById('manual').addEventListener('click', openSheet);
+document.getElementById('cancel').addEventListener('click', () => sheet.classList.remove('open'));
+document.getElementById('save').addEventListener('click', () => { importText(ta.value); sheet.classList.remove('open'); });
+document.getElementById('paste').addEventListener('click', async () => {
+  try {
+    const t = await Promise.race([
+      navigator.clipboard.readText(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 1500))
+    ]);
+    if (t && t.trim()) { importText(t); return; }
+  } catch(e){}
+  ta.value = '';
+  snote.textContent = 'Couldn’t read the clipboard automatically. Tap and hold in the box below, choose Paste, then tap Update list.';
+  sheet.classList.add('open'); ta.focus();
+});
+load(); render(); cloudInit();
+</script>
+</body>
+</html>
