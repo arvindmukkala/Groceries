@@ -24,7 +24,6 @@ h1{font-size:26px;margin:8px 0 2px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 button{font:inherit;border-radius:12px;padding:11px 14px;cursor:pointer;background:var(--card);color:var(--text);border:1px solid var(--line)}
 button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
-a.btn{font:inherit;border-radius:12px;padding:11px 14px;background:var(--card);color:var(--text);border:1px solid var(--line);text-decoration:none}
 .addrow{display:flex;gap:8px;margin-bottom:8px}.addrow input{margin:0;flex:1;min-width:0}
 .addrow select{font:inherit;padding:11px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);max-width:38%}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
@@ -45,7 +44,9 @@ input[type=search],input[type=text]{width:100%;font:inherit;padding:11px 14px;bo
 .sheet.open{display:flex}
 .panel{background:var(--bg);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:85%;overflow-y:auto}
 .panel .opt{display:block;width:100%;text-align:left;margin-bottom:8px}
-textarea{width:100%;height:180px;font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:var(--card);color:var(--text);margin:10px 0}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.srow span{flex:1}.srow small{color:var(--muted)}
+textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:var(--card);color:var(--text);margin:10px 0}
 .note{font-size:13px;color:var(--muted)}
 </style>
 </head>
@@ -56,22 +57,22 @@ textarea{width:100%;height:180px;font:inherit;border-radius:12px;border:1px soli
   <div class="bar"><i id="bar"></i></div>
   <div class="actions">
     <button class="primary" id="paste">Paste from Reminders</button>
-    <button id="manual">Edit list</button>
+    <button id="sync">Sync to Reminders</button>
+    <button id="stores">Stores</button>
     <button id="clear">Clear ticked</button>
-    <a class="btn" id="sync" href="#">Sync to Reminders</a>
   </div>
   <div class="addrow"><input type="text" id="addtext" placeholder="Add an item"><select id="addto" aria-label="Store"></select><button class="primary" id="addbtn">Add</button></div>
   <div class="note" id="addmsg" style="min-height:18px;margin-bottom:6px"></div>
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Tap an item’s store tag to move it. The app remembers each item’s store. Tap Sync to Reminders to add new items there and remove ticked ones. <span style="opacity:.6">Version 14</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 15</span></p>
 </div>
 
 <div class="sheet" id="sheet"><div class="panel">
   <strong>Paste your list</strong>
   <div class="note" id="snote"></div>
-  <textarea id="ta" placeholder="Milk&#10;Tide liquid detergent&#10;Bananas"></textarea>
+  <textarea id="ta" placeholder="Walmart | Milk&#10;Target | Bananas"></textarea>
   <div class="actions" style="margin:0"><button class="primary" id="save">Update list</button><button id="cancel">Cancel</button></div>
 </div></div>
 
@@ -87,118 +88,97 @@ textarea{width:100%;height:180px;font:inherit;border-radius:12px;border:1px soli
   <strong id="atitle">Move to store</strong>
   <div id="aopts" style="margin-top:12px"></div>
   <input type="text" id="newstore" placeholder="New store name">
-  <div class="actions" style="margin:6px 0 0"><button class="primary" id="addstore">Add and move</button><button id="acancel">Cancel</button></div>
+  <div class="actions" style="margin:6px 0 0"><button class="primary" id="addstore">Add store and move</button><button id="acancel">Cancel</button></div>
+</div></div>
+
+<div class="sheet" id="msheet"><div class="panel">
+  <strong>Stores</strong>
+  <div class="note" style="margin:4px 0 8px">Each store needs a Reminders list with exactly the same name. Items from other lists are ignored when you paste.</div>
+  <div id="slist"></div>
+  <input type="text" id="mname" placeholder="New store name" style="margin-top:10px">
+  <div class="note" id="mmsg" style="min-height:18px;margin-bottom:6px"></div>
+  <div class="actions" style="margin:0"><button class="primary" id="madd">Add store</button><button id="mclose">Done</button></div>
 </div></div>
 
 <script>
-const KEY = 'shoplist:v2';
-const SEED = ['Sam’s Club', 'Walmart', 'Suvidha', 'Indiaco', 'Spices Hut'];
+const KEY = 'shoplist:v3', LASTKEY = 'shoplist:last', SHORTCUT = 'Update Groceries', NEW = '__new__';
+const DEFAULT_STORES = ['Sam’s Club','Costco','Walmart','Indiaco','Suvidha','Vivek Flowers','Patel Brothers','Target'];
 const CATS = [
-  ['Produce', ['apple','banana','orange','lemon','lime','onion','potato','tomato','garlic','ginger','spinach','lettuce','carrot','cucumber','pepper','grape','berry','berries','mango','avocado','coriander','cilantro','mint','salad','fruit','vegetable','broccoli','cabbage','mushroom','bendakaya','okra']],
+  ['Produce', ['apple','banana','orange','lemon','lime','onion','potato','tomato','garlic','ginger','spinach','lettuce','carrot','cucumber','pepper','grape','berry','berries','mango','avocado','coriander','cilantro','mint','salad','fruit','vegetable','broccoli','cabbage','mushroom','bendakaya','okra','flower']],
   ['Dairy & eggs', ['milk','cheese','butter','yogurt','yoghurt','curd','paneer','egg','cream','ghee']],
   ['Meat & seafood', ['chicken','beef','pork','lamb','fish','shrimp','salmon','turkey','bacon','sausage','meat']],
   ['Pantry', ['rice','flour','pasta','sugar','salt','oil','lentil','dal','bean','cereal','oats','bread','sauce','spice','tea','coffee','honey','noodle','atta','masala','peanut']],
   ['Snacks & drinks', ['chip','cookie','biscuit','chocolate','snack','juice','soda','water','cracker','popcorn','candy','drink']],
   ['Household', ['tide','detergent','laundry','soap','dish','towel','tissue','toilet','paper','trash','garbage','bag','sponge','cleaner','bleach','foil','wrap','battery','bulb','shampoo','toothpaste','deodorant','lotion','razor','freshner','freshener']]
 ];
-let items = [], map = {}, stores = SEED.slice(), mode = 'store', pending = null, ts = 0, ops = {};
+// item: { text, store (or null), cat, done, isNew }.  ops[key] = { op: 'add' | 'remove', store, text }
+let items = [], stores = DEFAULT_STORES.slice(), mode = 'store', ops = {}, pending = null, lastSent = '', lastAddTo = DEFAULT_STORES[0];
+const $ = id => document.getElementById(id);
 const norm = s => s.replace(/[’‘`]/g, "'").trim().toLowerCase();
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ikey = (store, text) => norm(store || '') + '|' + norm(text);
+const findStore = n => stores.find(s => norm(s) === norm(n)) || null;
 
 function load(){
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v){ items = v.items || []; map = v.map || {}; stores = v.stores || stores; mode = v.mode || 'store'; ts = v.ts || 0; ops = v.ops || {}; }
-  } catch(e){}
+    if (v){ items = v.items || []; stores = v.stores || stores; mode = v.mode || 'store'; ops = v.ops || {}; }
+    lastSent = localStorage.getItem(LASTKEY) || '';
+  } catch (e) {}
+  if (!findStore(lastAddTo)) lastAddTo = stores[0];
 }
-function snapshot(){ return { items, map, stores, mode, ts, ops }; }
-function save(){
-  ts = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch(e){}
-  cloudSave();
-}
-// Saves a private copy to the viewer's account so Safari, the Home Screen icon and the Claude app share one list.
-let cloudRef = null, cloudReady = false, cloudTimer = null;
-function cloudSave(){
-  if (!cloudRef || !cloudReady) return;
-  clearTimeout(cloudTimer);
-  cloudTimer = setTimeout(() => { cloudRef.set(snapshot()).catch(() => {}); }, 800);
-}
-async function cloudInit(){
-  try {
-    if (typeof claude === 'undefined') return;
-    const user = await claude.use('user'), db = await claude.use('db');
-    if (!user || !db) return;
-    const id = await user.id(); if (!id) return;
-    const ref = db.doc('data/users/' + id + '/shop');
-    const snap = await ref.get();
-    const cached = !!(snap.metadata && snap.metadata.fromCache);
-    cloudRef = ref;
-    if (snap.exists) {
-      const r = JSON.parse(JSON.stringify(snap.data() || {}));
-      if ((r.ts || 0) >= ts) {
-        items = r.items || []; map = r.map || {}; stores = r.stores || stores; mode = r.mode || 'store'; ts = r.ts || 0; ops = r.ops || {};
-        try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch(e){}
-        render();
-      }
-      cloudReady = true;
-      if (ts > (r.ts || 0)) cloudSave();
-    } else if (!cached) {
-      cloudReady = true;
-      if (items.length || Object.keys(map).length) cloudSave();
-    }
-  } catch(e){}
-}
-function canon(name){
-  const n = norm(name);
-  let s = stores.find(x => norm(x) === n);
-  if (!s){ s = name.trim(); stores.push(s); }
-  return s;
-}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({ items, stores, mode, ops })); } catch (e) {} }
 function categorize(t){
   const s = t.toLowerCase();
   for (const [c, words] of CATS) if (words.some(w => s.includes(w))) return c;
   return 'Other';
 }
-// Lines like "Walmart:" or "# Walmart" start a store section; "NA" placeholders are ignored.
+
+// Accepts "Store | Item" lines, "Store:" header lines, and plain item lines. "NA" placeholders are ignored.
 function parse(text){
-  const out = []; let cur = null;
+  const rows = [], ignored = new Set(); let cur = null;
   for (const raw of text.split(/\r?\n/)){
     let l = raw.trim(); if (!l) continue;
     const h = l.match(/^#+\s*(.+)$/) || l.match(/^(.+?):$/);
     if (h){ cur = h[1].trim(); continue; }
     l = l.replace(/^[\s\-\*\u2022\u25CB\u25CF\u2610\u2611]+/, '').replace(/^\[[ xX]?\]\s*/, '').trim();
-    if (!l || /^(na|n\/a|-)$/i.test(l)) continue;
-    out.push({ text: l, store: cur });
+    if (!l) continue;
+    let store = cur, t = l;
+    const p = l.indexOf(' | ');
+    if (p > 0){ store = l.slice(0, p).trim(); t = l.slice(p + 3).trim(); }
+    if (!t || /^(na|n\/a)$/i.test(t)) continue;
+    if (store){
+      const s = findStore(store);
+      if (!s){ ignored.add(store); continue; }
+      store = s;
+    }
+    rows.push({ text: t, store });
   }
-  return out;
+  return { rows, ignored: [...ignored] };
 }
 function importText(text){
-  const rows = parse(text); if (!rows.length) return;
-  const old = new Map(items.map(i => [norm(i.text), i]));
+  const { rows, ignored } = parse(text);
+  if (!rows.length) return { count: 0, ignored };
   const seen = new Set(); items = [];
   for (const r of rows){
-    const k = norm(r.text); if (seen.has(k)) continue; seen.add(k);
-    if (r.store) map[k] = canon(r.store);
-    const prev = old.get(k);
-    items.push({ text: r.text, cat: categorize(r.text), done: prev ? prev.done : false });
+    const k = ikey(r.store, r.text); if (seen.has(k)) continue; seen.add(k);
+    items.push({ text: r.text, store: r.store, cat: categorize(r.text), done: false });
   }
-  ops = {};
-  save(); render();
+  ops = {}; save(); render();
+  return { count: items.length, ignored };
 }
+
 function render(){
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  const el = document.getElementById('list');
+  const q = $('q').value.trim().toLowerCase(), el = $('list');
   const total = items.length, done = items.filter(i => i.done).length;
-  document.getElementById('sub').textContent = total ? `${total - done} left · ${done} of ${total} done` : 'Nothing here yet';
-  document.getElementById('bar').style.width = total ? (done / total * 100) + '%' : '0';
+  $('sub').textContent = total ? `${total - done} left · ${done} of ${total} done` : 'Nothing here yet';
+  $('bar').style.width = total ? (done / total * 100) + '%' : '0';
+  $('mStore').className = mode === 'store' ? 'on' : '';
+  $('mAisle').className = mode === 'aisle' ? 'on' : '';
   updateSync(); fillAddTo();
-  document.getElementById('mStore').className = mode === 'store' ? 'on' : '';
-  document.getElementById('mAisle').className = mode === 'aisle' ? 'on' : '';
-  if (!total){ el.innerHTML = '<div class="empty">Your list is empty.<br>Run your Shortcut, then tap “Paste from Reminders”.</div>'; return; }
-  const storeOf = it => map[norm(it.text)] || 'Unsorted';
+  if (!total){ el.innerHTML = '<div class="empty">Your list is empty.<br>Run your list shortcut, then tap “Paste from Reminders”.</div>'; return; }
   const order = mode === 'store' ? ['Unsorted', ...stores] : [...CATS.map(c => c[0]), 'Other'];
-  const keyOf = it => mode === 'store' ? storeOf(it) : it.cat;
+  const keyOf = it => mode === 'store' ? (it.store || 'Unsorted') : it.cat;
   let html = '';
   for (const g of order){
     const rows = items.map((it, idx) => ({ it, idx })).filter(r => keyOf(r.it) === g && r.it.text.toLowerCase().includes(q));
@@ -207,127 +187,164 @@ function render(){
     html += `<div class="group"><h2><span>${esc(g)}</span><span>${rows.filter(r => !r.it.done).length}</span></h2>`;
     for (const { it, idx } of rows){
       const url = 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(it.text);
-      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}</span><button class="chip" data-s="${idx}">${esc(storeOf(it))}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
+      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}</span><button class="chip" data-s="${idx}">${esc(it.store || 'Unsorted')}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
     }
     html += '</div>';
   }
   el.innerHTML = html || '<div class="empty">No matches.</div>';
 }
-// Pending changes for Reminders: ops[key] = { op: 'add' | 'remove', text }
-const SHORTCUT = 'Update Groceries';
+
+// ----- editing -----
 function toggleDone(it){
-  const k = norm(it.text);
+  const k = ikey(it.store, it.text);
   it.done = !it.done;
-  if (it.done) { if (it.isNew) delete ops[k]; else ops[k] = { op: 'remove', text: it.text }; }
-  else { if (it.isNew) ops[k] = { op: 'add', text: it.text }; else delete ops[k]; }
+  if (it.done){
+    if (it.isNew) delete ops[k];
+    else if (it.store) ops[k] = { op: 'remove', store: it.store, text: it.text };
+  } else {
+    if (it.isNew) ops[k] = { op: 'add', store: it.store, text: it.text };
+    else if (ops[k] && ops[k].op === 'remove') delete ops[k];
+  }
   save();
 }
+function addStore(name){
+  name = (name || '').trim(); if (!name) return null;
+  const ex = findStore(name); if (ex) return ex;
+  stores.push(name); save();
+  return name;
+}
 function addItem(){
-  const inp = document.getElementById('addtext'), msg = document.getElementById('addmsg'), t = inp.value.trim();
-  if (!t) { msg.textContent = 'Type an item first.'; return; }
-  const ex = items.find(i => norm(i.text) === norm(t));
-  if (ex) {
-    msg.textContent = '“' + ex.text + '” is already on your list.';
-    if (ex.done) { toggleDone(ex); render(); }
+  const inp = $('addtext'), msg = $('addmsg'), t = inp.value.trim(), st = lastAddTo;
+  if (!t){ msg.textContent = 'Type an item first.'; return; }
+  const k = ikey(st, t), ex = items.find(i => ikey(i.store, i.text) === k);
+  if (ex){
+    msg.textContent = '“' + ex.text + '” is already on the ' + st + ' list.';
+    if (ex.done){ toggleDone(ex); render(); }
     return;
   }
-  items.push({ text: t, cat: categorize(t), done: false, isNew: true });
-  ops[norm(t)] = { op: 'add', text: t };
-  const st = document.getElementById('addto').value;
-  if (st && st !== 'Unsorted') map[norm(t)] = canon(st);
-  msg.textContent = 'Added “' + t + '”' + (st && st !== 'Unsorted' ? ' to ' + st : '') + '. Tap Sync to Reminders to send it.';
+  items.push({ text: t, store: st, cat: categorize(t), done: false, isNew: true });
+  ops[k] = { op: 'add', store: st, text: t };
+  msg.textContent = 'Added “' + t + '” to ' + st + '. Tap Sync to Reminders to send it.';
   inp.value = ''; save(); render();
 }
-function syncLines(){ return Object.values(ops).map(o => (o.op === 'add' ? '+ ' : '- ') + o.text); }
-function updateSync(){
-  const a = document.getElementById('sync'), lines = syncLines();
-  a.textContent = lines.length ? `Sync to Reminders (${lines.length})` : 'Sync to Reminders';
-  a.href = lines.length ? 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT) + '&input=text&text=' + encodeURIComponent(lines.join('\n')) : '#';
-}
-async function copyChanges(){
-  const text = lastSent, msg = document.getElementById('smsg');
-  try {
-    await navigator.clipboard.writeText(text);
-    msg.textContent = 'Changes copied. Run the Update Groceries shortcut to apply them.';
-  } catch (e) {
-    msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy. Then run the shortcut.';
-    const o = document.getElementById('sout'); o.focus(); o.select();
+function moveItem(idx, to){
+  const it = items[idx], from = it.store;
+  if (from && norm(from) === norm(to)) return;
+  if (from){
+    const kf = ikey(from, it.text);
+    if (ops[kf] && ops[kf].op === 'add') delete ops[kf]; else ops[kf] = { op: 'remove', store: from, text: it.text };
   }
+  const kt = ikey(to, it.text);
+  if (ops[kt] && ops[kt].op === 'remove') delete ops[kt]; else ops[kt] = { op: 'add', store: to, text: it.text };
+  it.store = to; it.isNew = !!(ops[kt] && ops[kt].op === 'add');
+  save(); render();
 }
-function shareChanges(){
-  window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT);
-}
-let lastSent = '';
-try { lastSent = localStorage.getItem('shoplist:last') || ''; } catch (e) {}
-const shortcutUrl = () => 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT);
-document.getElementById('sync').addEventListener('click', e => {
-  e.preventDefault();
-  if (!Object.keys(ops).length) return;
-  lastSent = syncLines().join('\n');
-  try { localStorage.setItem('shoplist:last', lastSent); } catch (err) {}
-  document.getElementById('sout').value = lastSent;
-  document.getElementById('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
-  document.getElementById('ssheet').classList.add('open');
-  ops = {}; items.forEach(i => delete i.isNew); save(); render();
-  const msg = document.getElementById('smsg');
-  const fail = () => { msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy, then tap Open shortcut.'; };
-  try { navigator.clipboard.writeText(lastSent).then(shareChanges, fail); } catch (err) { fail(); }
-});
-document.getElementById('srun').addEventListener('click', shareChanges);
-document.getElementById('scopy').addEventListener('click', copyChanges);
-document.getElementById('sclose').addEventListener('click', () => document.getElementById('ssheet').classList.remove('open'));
-
-document.getElementById('addbtn').addEventListener('click', () => {
-  const m = document.getElementById('addmsg'); m.textContent = 'Adding…';
-  try { addItem(); } catch (err) { m.textContent = 'Error: ' + err.message; }
-});
-document.getElementById('addtext').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
 function fillAddTo(){
-  const s = document.getElementById('addto'), cur = s.value, opts = ['Unsorted', ...stores];
-  s.innerHTML = opts.map(o => `<option>${esc(o)}</option>`).join('');
-  if (opts.includes(cur)) s.value = cur;
+  const s = $('addto');
+  s.innerHTML = stores.map(o => `<option>${esc(o)}</option>`).join('') + `<option value="${NEW}">+ New store…</option>`;
+  if (stores.includes(lastAddTo)) s.value = lastAddTo;
 }
+
+// ----- sheets -----
 function openAssign(idx){
   pending = idx;
-  document.getElementById('atitle').textContent = 'Move “' + items[idx].text + '” to';
-  const opts = ['Unsorted', ...stores];
-  document.getElementById('aopts').innerHTML = opts.map((s, n) => `<button class="opt" data-n="${n}">${esc(s)}</button>`).join('');
-  document.getElementById('newstore').value = '';
-  document.getElementById('asheet').classList.add('open');
+  $('atitle').textContent = 'Move “' + items[idx].text + '” to';
+  $('aopts').innerHTML = stores.map((s, n) => `<button class="opt" data-n="${n}">${esc(s)}</button>`).join('');
+  $('newstore').value = '';
+  $('asheet').classList.add('open');
 }
-function assign(store){
-  const k = norm(items[pending].text);
-  if (store === 'Unsorted') delete map[k]; else map[k] = canon(store);
-  save(); render(); document.getElementById('asheet').classList.remove('open');
+function openStores(){
+  $('mmsg').textContent = ''; $('mname').value = '';
+  $('slist').innerHTML = stores.map((s, n) => {
+    const count = items.filter(i => i.store === s).length;
+    return `<div class="srow"><span>${esc(s)}</span><small>${count} item${count === 1 ? '' : 's'}</small>${count ? '' : `<button data-r="${n}">Remove</button>`}</div>`;
+  }).join('');
+  $('msheet').classList.add('open');
 }
-document.getElementById('list').addEventListener('click', e => {
+
+// ----- sync -----
+function syncLines(){ return Object.values(ops).map(o => (o.op === 'add' ? '+ ' : '- ') + o.store + ' | ' + o.text); }
+function updateSync(){
+  const n = Object.keys(ops).length;
+  $('sync').textContent = n ? `Sync to Reminders (${n})` : 'Sync to Reminders';
+  $('sync').className = n ? 'primary' : '';
+}
+function openShortcut(){ window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT); }
+function copyAgain(){
+  const msg = $('smsg');
+  try {
+    navigator.clipboard.writeText(lastSent).then(
+      () => { msg.textContent = 'Changes copied. Run the Update Groceries shortcut to apply them.'; },
+      () => { msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy.'; }
+    );
+  } catch (e) { msg.textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy.'; }
+}
+
+// ----- events -----
+$('list').addEventListener('click', e => {
   const c = e.target.closest('.chk');
   if (c){ toggleDone(items[+c.dataset.i]); render(); return; }
   const s = e.target.closest('.chip');
   if (s) openAssign(+s.dataset.s);
 });
-document.getElementById('aopts').addEventListener('click', e => {
+$('aopts').addEventListener('click', e => {
   const b = e.target.closest('.opt'); if (!b) return;
-  assign(['Unsorted', ...stores][+b.dataset.n]);
+  moveItem(pending, stores[+b.dataset.n]); $('asheet').classList.remove('open');
 });
-document.getElementById('addstore').addEventListener('click', () => {
-  const v = document.getElementById('newstore').value.trim(); if (v) assign(v);
+$('addstore').addEventListener('click', () => {
+  const s = addStore($('newstore').value); if (!s) return;
+  moveItem(pending, s); $('asheet').classList.remove('open');
 });
-document.getElementById('acancel').addEventListener('click', () => document.getElementById('asheet').classList.remove('open'));
-document.getElementById('q').addEventListener('input', render);
-document.getElementById('mStore').addEventListener('click', () => { mode = 'store'; save(); render(); });
-document.getElementById('mAisle').addEventListener('click', () => { mode = 'aisle'; save(); render(); });
-document.getElementById('clear').addEventListener('click', () => { items = items.filter(i => !i.done); save(); render(); });
+$('acancel').addEventListener('click', () => $('asheet').classList.remove('open'));
+$('addbtn').addEventListener('click', () => {
+  try { addItem(); } catch (err) { $('addmsg').textContent = 'Error: ' + err.message; }
+});
+$('addtext').addEventListener('keydown', e => { if (e.key === 'Enter') $('addbtn').click(); });
+$('addto').addEventListener('change', e => {
+  if (e.target.value === NEW){ e.target.value = lastAddTo; openStores(); }
+  else lastAddTo = e.target.value;
+});
+$('stores').addEventListener('click', openStores);
+$('madd').addEventListener('click', () => {
+  const name = $('mname').value.trim(); if (!name) return;
+  const s = addStore(name); lastAddTo = s; render(); openStores();
+  $('mmsg').textContent = 'Added “' + s + '”. Create a Reminders list named exactly “' + s + '” so syncing works.';
+});
+$('slist').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  const removed = stores.splice(+b.dataset.r, 1)[0];
+  if (norm(lastAddTo) === norm(removed)) lastAddTo = stores[0];
+  save(); render(); openStores();
+});
+$('mclose').addEventListener('click', () => $('msheet').classList.remove('open'));
+$('q').addEventListener('input', render);
+$('mStore').addEventListener('click', () => { mode = 'store'; save(); render(); });
+$('mAisle').addEventListener('click', () => { mode = 'aisle'; save(); render(); });
+$('clear').addEventListener('click', () => { items = items.filter(i => !i.done); save(); render(); });
 
-const sheet = document.getElementById('sheet'), ta = document.getElementById('ta'), snote = document.getElementById('snote');
-const NOTE = 'One item per line. Items missing from this list are removed. “Walmart:” on its own line starts a store section.';
-function openSheet(){ snote.textContent = NOTE; ta.value = items.map(i => i.text).join('\n'); sheet.classList.add('open'); }
-document.getElementById('manual').addEventListener('click', openSheet);
-document.getElementById('cancel').addEventListener('click', () => sheet.classList.remove('open'));
-document.getElementById('save').addEventListener('click', () => { importText(ta.value); sheet.classList.remove('open'); });
-document.getElementById('paste').addEventListener('click', async () => {
-  const sub = document.getElementById('sub');
-  sub.textContent = 'If iOS shows a Paste button, tap it\u2026';
+$('sync').addEventListener('click', () => {
+  if (!Object.keys(ops).length){ $('addmsg').textContent = 'No changes to sync yet.'; return; }
+  lastSent = syncLines().join('\n');
+  try { localStorage.setItem(LASTKEY, lastSent); } catch (e) {}
+  $('sout').value = lastSent;
+  $('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
+  $('ssheet').classList.add('open');
+  ops = {}; items.forEach(i => delete i.isNew); save(); render();
+  const fail = () => { $('smsg').textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy, then tap Open shortcut.'; };
+  try { navigator.clipboard.writeText(lastSent).then(openShortcut, fail); } catch (e) { fail(); }
+});
+$('scopy').addEventListener('click', copyAgain);
+$('srun').addEventListener('click', openShortcut);
+$('sclose').addEventListener('click', () => $('ssheet').classList.remove('open'));
+
+const sheet = $('sheet'), ta = $('ta'), snote = $('snote');
+$('cancel').addEventListener('click', () => sheet.classList.remove('open'));
+$('save').addEventListener('click', () => {
+  const r = importText(ta.value); sheet.classList.remove('open');
+  if (r.ignored.length) $('addmsg').textContent = 'Ignored lists that aren’t in your stores: ' + r.ignored.join(', ') + '. Add them under Stores if you want them.';
+});
+$('paste').addEventListener('click', async () => {
+  $('sub').textContent = 'If iOS shows a Paste button, tap it…';
   let t = '';
   try {
     t = await Promise.race([
@@ -336,19 +353,27 @@ document.getElementById('paste').addEventListener('click', async () => {
     ]);
   } catch (e) {}
   render();
-  if (t && t.trim()) {
-    if (/^\+ /m.test(t)) {
+  if (t && t.trim()){
+    if (/^\+ /m.test(t)){
       ta.value = '';
       snote.textContent = 'Your clipboard holds sync changes, not your list. Run your list shortcut first, then tap Paste from Reminders again.';
       sheet.classList.add('open'); return;
     }
-    if (parse(t).length) { importText(t); return; }
+    const r = importText(t);
+    if (r.count){
+      $('addmsg').textContent = r.ignored.length ? 'Ignored lists that aren’t in your stores: ' + r.ignored.join(', ') + '. Add them under Stores if you want them.' : '';
+      return;
+    }
+    if (r.ignored.length){
+      ta.value = ''; snote.textContent = 'None of those lists match your stores (' + r.ignored.join(', ') + '). Check the list names under Stores.';
+      sheet.classList.add('open'); return;
+    }
   }
   ta.value = '';
-  snote.textContent = 'Couldn\u2019t read the clipboard automatically. Tap and hold in the box below, choose Paste, then tap Update list.';
+  snote.textContent = 'Couldn’t read the clipboard automatically. Tap and hold in the box below, choose Paste, then tap Update list.';
   sheet.classList.add('open'); ta.focus();
 });
-load(); render(); cloudInit();
+load(); render();
 </script>
 </body>
 </html>
