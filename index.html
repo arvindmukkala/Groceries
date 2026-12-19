@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 19</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 20</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -167,7 +167,9 @@ function importText(text){
   const prevItems = items, prevOps = ops;
   const seen = new Set(); items = [];
   for (const r of rows){
-    const k = ikey(r.store, r.text); if (seen.has(k)) continue; seen.add(k);
+    const k = ikey(r.store, r.text);
+    if (seen.has(k)){ const d = items.find(i => ikey(i.store, i.text) === k); if (d) d.dups = (d.dups || 1) + 1; continue; }
+    seen.add(k);
     items.push({ text: r.text, store: r.store, cat: categorize(r.text), done: false });
   }
   ops = {}; let kept = 0;
@@ -206,7 +208,7 @@ function render(){
     html += `<div class="group"><h2><span>${esc(g)}</span><span>${rows.filter(r => !r.it.done).length}</span></h2>`;
     for (const { it, idx } of rows){
       const url = 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(it.text);
-      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}${pendingAdd(it) ? '<span class="pend">not in Reminders yet</span>' : ''}</span><button class="chip" data-s="${idx}">${esc(it.store || 'Unsorted')}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
+      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}${pendingAdd(it) ? '<span class="pend">not in Reminders yet</span>' : ''}${it.dups > 1 ? '<span class="pend">' + it.dups + ' copies in Reminders</span>' : ''}</span><button class="chip" data-s="${idx}">${esc(it.store || 'Unsorted')}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
     }
     html += '</div>';
   }
@@ -242,9 +244,17 @@ function addItem(){
     return;
   }
   const elsewhere = items.filter(i => !i.done && norm(i.text) === norm(t) && norm(i.store || '') !== norm(st));
-  if (elsewhere.length && dupOk !== k){
-    dupOk = k;
-    msg.textContent = '“' + t + '” is already on the ' + elsewhere.map(i => i.store || 'Unsorted').join(' and ') + ' list. Tap Add again to also add it to ' + st + '.';
+  if (elsewhere.length){
+    const where = elsewhere.map(i => i.store || 'Unsorted').join(' and ');
+    if (dupOk !== k){
+      dupOk = k;
+      msg.textContent = '“' + t + '” is already on the ' + where + ' list. Tap Add again to move it to ' + st + ' instead of duplicating it.';
+      return;
+    }
+    dupOk = '';
+    moveItem(items.indexOf(elsewhere[0]), st);
+    msg.textContent = 'Moved “' + t + '” to ' + st + '. Tap Sync to Reminders to apply.';
+    inp.value = '';
     return;
   }
   dupOk = '';
