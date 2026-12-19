@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 24</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 25</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -273,7 +273,7 @@ function moveItem(idx, to){
     if (ops[kf] && ops[kf].op === 'add' && !ops[kf].sent) delete ops[kf]; else ops[kf] = mk('remove', from, it.text);
   }
   const kt = ikey(to, it.text);
-  if (ops[kt] && ops[kt].op === 'remove') delete ops[kt]; else ops[kt] = mk('add', to, it.text);
+  if (ops[kt] && ops[kt].op === 'remove' && !ops[kt].sent) delete ops[kt]; else ops[kt] = mk('add', to, it.text);   // a remove already sent can't be cancelled, so queue a fresh add
   if (from){ const kf2 = ikey(from, it.text); if (ops[kf2] && ops[kf2].op === 'remove' && ops[kt] && ops[kt].op === 'add') ops[kf2].after = kt; }   // remove from old store only after the add is confirmed
   it.store = to; it.isNew = !!(ops[kt] && ops[kt].op === 'add');
   save(); render();
