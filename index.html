@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 22</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 24</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -184,7 +184,7 @@ function importText(text){
     } else if (o.op === 'remove' && present){
       const it = items.find(i => ikey(i.store, i.text) === k);
       if (it) it.done = true;
-      ops[k] = mk('remove', o.store, o.text); kept++;
+      ops[k] = mk('remove', o.store, o.text); if (o.after) ops[k].after = o.after; kept++;
     }
   }
   save(); render();
@@ -274,6 +274,7 @@ function moveItem(idx, to){
   }
   const kt = ikey(to, it.text);
   if (ops[kt] && ops[kt].op === 'remove') delete ops[kt]; else ops[kt] = mk('add', to, it.text);
+  if (from){ const kf2 = ikey(from, it.text); if (ops[kf2] && ops[kf2].op === 'remove' && ops[kt] && ops[kt].op === 'add') ops[kf2].after = kt; }   // remove from old store only after the add is confirmed
   it.store = to; it.isNew = !!(ops[kt] && ops[kt].op === 'add');
   save(); render();
 }
@@ -301,10 +302,13 @@ function openStores(){
 }
 
 // ----- sync -----
-function syncLines(){ return Object.values(ops).filter(o => !o.sent).sort((x, y) => (x.op === y.op) ? 0 : (x.op === 'add' ? -1 : 1)).map(o => (o.op === 'add' ? '+ ' : '- ') + o.store + ' | ' + o.text); }
+const TWO_STEP_MOVE = false;   // true = hold the old-store remove until the add is confirmed by a paste
+const held = o => TWO_STEP_MOVE && !!(o.after && ops[o.after] && ops[o.after].op === 'add');
+const sendable = o => !o.sent && !held(o);
+function syncLines(){ return Object.values(ops).filter(sendable).sort((x, y) => (x.op === y.op) ? 0 : (x.op === 'add' ? -1 : 1)).map(o => (o.op === 'add' ? '+ ' : '- ') + o.store + ' | ' + o.text); }
 function updateSync(){
-  const all = Object.values(ops), unsent = all.filter(o => !o.sent).length, waiting = all.length - unsent;
-  $('sync').textContent = unsent ? `Sync to Reminders (${unsent})` : waiting ? `Resend pending (${waiting})` : 'Sync to Reminders';
+  const all = Object.values(ops), unsent = all.filter(sendable).length, waiting = all.filter(o => o.sent).length, hold = all.filter(held).length;
+  $('sync').textContent = unsent ? `Sync to Reminders (${unsent})` : waiting ? `Resend pending (${waiting})` : hold ? `Paste to finish move (${hold})` : 'Sync to Reminders';
   $('sync').className = unsent ? 'primary' : '';
 }
 function openShortcut(){ window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT); }
@@ -363,14 +367,15 @@ $('clear').addEventListener('click', () => { items = items.filter(i => !i.done);
 $('sync').addEventListener('click', () => {
   const all = Object.values(ops);
   if (!all.length){ $('addmsg').textContent = 'No changes to sync yet.'; return; }
-  if (!all.some(o => !o.sent)){
+  if (!all.some(sendable)){
+    if (!all.some(o => o.sent)){ $('addmsg').textContent = 'Move started: the add is in Reminders only after you run your list shortcut and tap Paste from Reminders. Then tap Sync again to remove it from the old store.'; return; }
     if (!pastedSinceSend){ $('addmsg').textContent = 'Already sent. Run your list shortcut and tap Paste from Reminders first, so I only resend what really did not arrive (this avoids duplicates).'; return; }
-    all.forEach(o => { o.sent = false; });   // resend what Reminders never confirmed
+    all.forEach(o => { if (o.sent) o.sent = false; });   // resend what Reminders never confirmed
   }
   pastedSinceSend = false;
   lastSent = syncLines().join('\n');
-  const n = all.filter(o => !o.sent).length;
-  all.forEach(o => { o.sent = true; });
+  const n = all.filter(sendable).length;
+  all.forEach(o => { if (sendable(o)) o.sent = true; });
   try { localStorage.setItem(LASTKEY, lastSent); } catch (e) {}
   $('sout').value = lastSent;
   $('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
