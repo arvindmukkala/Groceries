@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 20</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 21</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -161,7 +161,9 @@ function parse(text){
   }
   return { rows, ignored: [...ignored] };
 }
+let pastedSinceSend = false;
 function importText(text){
+  pastedSinceSend = true;
   const { rows, ignored } = parse(text);
   if (!rows.length) return { count: 0, ignored, kept: 0 };
   const prevItems = items, prevOps = ops;
@@ -361,7 +363,11 @@ $('clear').addEventListener('click', () => { items = items.filter(i => !i.done);
 $('sync').addEventListener('click', () => {
   const all = Object.values(ops);
   if (!all.length){ $('addmsg').textContent = 'No changes to sync yet.'; return; }
-  if (!all.some(o => !o.sent)) all.forEach(o => { o.sent = false; });   // resend what Reminders never confirmed
+  if (!all.some(o => !o.sent)){
+    if (!pastedSinceSend){ $('addmsg').textContent = 'Already sent. Run your list shortcut and tap Paste from Reminders first, so I only resend what really did not arrive (this avoids duplicates).'; return; }
+    all.forEach(o => { o.sent = false; });   // resend what Reminders never confirmed
+  }
+  pastedSinceSend = false;
   lastSent = syncLines().join('\n');
   const n = all.filter(o => !o.sent).length;
   all.forEach(o => { o.sent = true; });
