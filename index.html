@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 17</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 18</span></p>
 </div>
 
 <div class="sheet" id="sheet"><div class="panel">
@@ -114,9 +114,9 @@ const CATS = [
   ['Household', ['tide','detergent','laundry','soap','dish','towel','tissue','toilet','paper','trash','garbage','bag','sponge','cleaner','bleach','foil','wrap','battery','bulb','shampoo','toothpaste','deodorant','lotion','razor','freshner','freshener']]
 ];
 // item: { text, store (or null), cat, done, isNew }.  ops[key] = { op: 'add' | 'remove', store, text }
-let items = [], stores = DEFAULT_STORES.slice(), mode = 'store', ops = {}, pending = null, lastSent = '', lastAddTo = DEFAULT_STORES[0];
+let items = [], stores = DEFAULT_STORES.slice(), mode = 'store', ops = {}, pending = null, lastSent = '', lastAddTo = DEFAULT_STORES[0], dupOk = '';
 const $ = id => document.getElementById(id);
-const norm = s => s.replace(/[’‘`]/g, "'").trim().toLowerCase();
+const norm = s => s.replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ikey = (store, text) => norm(store || '') + '|' + norm(text);
 const mk = (op, store, text) => ({ op, store, text, sent: false });
@@ -240,6 +240,13 @@ function addItem(){
     if (ex.done){ toggleDone(ex); render(); }
     return;
   }
+  const elsewhere = items.filter(i => !i.done && norm(i.text) === norm(t) && norm(i.store || '') !== norm(st));
+  if (elsewhere.length && dupOk !== k){
+    dupOk = k;
+    msg.textContent = '“' + t + '” is already on the ' + elsewhere.map(i => i.store || 'Unsorted').join(' and ') + ' list. Tap Add again to also add it to ' + st + '.';
+    return;
+  }
+  dupOk = '';
   items.push({ text: t, store: st, cat: categorize(t), done: false, isNew: true });
   ops[k] = mk('add', st, t);
   msg.textContent = 'Added “' + t + '” to ' + st + '. Tap Sync to Reminders to send it.';
