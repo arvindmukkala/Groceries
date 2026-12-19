@@ -67,7 +67,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 21</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 22</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -301,7 +301,7 @@ function openStores(){
 }
 
 // ----- sync -----
-function syncLines(){ return Object.values(ops).filter(o => !o.sent).map(o => (o.op === 'add' ? '+ ' : '- ') + o.store + ' | ' + o.text); }
+function syncLines(){ return Object.values(ops).filter(o => !o.sent).sort((x, y) => (x.op === y.op) ? 0 : (x.op === 'add' ? -1 : 1)).map(o => (o.op === 'add' ? '+ ' : '- ') + o.store + ' | ' + o.text); }
 function updateSync(){
   const all = Object.values(ops), unsent = all.filter(o => !o.sent).length, waiting = all.length - unsent;
   $('sync').textContent = unsent ? `Sync to Reminders (${unsent})` : waiting ? `Resend pending (${waiting})` : 'Sync to Reminders';
