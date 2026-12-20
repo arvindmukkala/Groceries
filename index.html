@@ -68,7 +68,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 26</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 27</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -388,10 +388,9 @@ $('sync').addEventListener('click', () => {
   try { localStorage.setItem(LASTKEY, lastSent); } catch (e) {}
   $('sout').value = lastSent;
   $('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
-  $('ssheet').classList.add('open');
   $('addmsg').textContent = 'Sent ' + n + ' change' + (n === 1 ? '' : 's') + '. Then run your list shortcut and tap Paste from Reminders to confirm they arrived.';
   save(); render();
-  const fail = () => { $('smsg').textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy, then tap Open shortcut.'; };
+  const fail = () => { $('ssheet').classList.add('open'); $('smsg').textContent = 'Couldn’t copy automatically. Press and hold in the box, choose Select All, then Copy, then tap Open shortcut.'; };
   try { navigator.clipboard.writeText(lastSent).then(openShortcut, fail); } catch (e) { fail(); }
 });
 $('aqueue').addEventListener('click', () => {
