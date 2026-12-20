@@ -68,7 +68,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 27</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 28</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
 </div>
 
@@ -211,7 +211,7 @@ function render(){
     html += `<div class="group"><h2><span>${esc(g)}</span><span>${rows.filter(r => !r.it.done).length}</span></h2>`;
     for (const { it, idx } of rows){
       const url = 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(it.text);
-      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}${pendingAdd(it) ? '<span class="pend">not in Reminders yet</span>' : ''}${it.dups > 1 ? '<span class="pend">' + it.dups + ' copies in Reminders</span>' : ''}</span><button class="chip" data-s="${idx}">${esc(it.store || 'Unsorted')}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
+      html += `<div class="item ${it.done ? 'done' : ''}"><button class="chk" data-i="${idx}" aria-label="Toggle">${it.done ? '✓' : ''}</button><span class="name">${esc(it.text)}${pendingAdd(it) ? '<span class="pend">' + (ops[ikey(it.store, it.text)].sent ? 'sent · paste to confirm' : 'not in Reminders yet') + '</span>' : ''}${it.dups > 1 ? '<span class="pend">' + it.dups + ' copies in Reminders</span>' : ''}</span><button class="chip" data-s="${idx}">${esc(it.store || 'Unsorted')}</button><a class="price" href="${url}" target="_blank" rel="noopener">Prices</a></div>`;
     }
     html += '</div>';
   }
