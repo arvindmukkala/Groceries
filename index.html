@@ -68,8 +68,8 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 28</span></p>
-  <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button></div>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 29</span></p>
+  <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button><button id="lname">List shortcut name</button></div>
 </div>
 
 <div class="sheet" id="sheet"><div class="panel">
@@ -385,7 +385,7 @@ $('sync').addEventListener('click', () => {
   lastSent = syncLines().join('\n');
   const n = all.filter(sendable).length;
   all.forEach(o => { if (sendable(o)) o.sent = true; });
-  try { localStorage.setItem(LASTKEY, lastSent); } catch (e) {}
+  try { localStorage.setItem(LASTKEY, lastSent); localStorage.setItem('shoplist:await', String(Date.now())); } catch (e) {}
   $('sout').value = lastSent;
   $('smsg').textContent = 'Copying your changes and opening Update Groceries… If Shortcuts doesn’t open, tap Open shortcut.';
   $('addmsg').textContent = 'Sent ' + n + ' change' + (n === 1 ? '' : 's') + '. Then run your list shortcut and tap Paste from Reminders to confirm they arrived.';
@@ -408,7 +408,7 @@ $('save').addEventListener('click', () => {
   const r = importText(ta.value); sheet.classList.remove('open');
   if (r.ignored.length) $('addmsg').textContent = 'Ignored lists that aren’t in your stores: ' + r.ignored.join(', ') + '. Add them under Stores if you want them.';
 });
-$('paste').addEventListener('click', async () => {
+async function doPaste(auto){
   $('sub').textContent = 'If iOS shows a Paste button, tap it…';
   let t = '';
   try {
@@ -420,6 +420,7 @@ $('paste').addEventListener('click', async () => {
   render();
   if (t && t.trim()){
     if (/^\+ /m.test(t)){
+      if (auto){ $('addmsg').textContent = 'Your list shortcut hasn’t run yet. Add the “Run Shortcut” step to Update Groceries, or run your list shortcut and tap Paste from Reminders.'; return; }
       ta.value = '';
       snote.textContent = 'Your clipboard holds sync changes, not your list. Run your list shortcut first, then tap Paste from Reminders again.';
       $('addmsg').textContent = 'Nothing imported: your clipboard still has the sync changes. Run your list shortcut first, then paste again.';
@@ -438,11 +439,43 @@ $('paste').addEventListener('click', async () => {
       sheet.classList.add('open'); return;
     }
   }
-  $('addmsg').textContent = 'Nothing was pasted from the clipboard.';
+  $('addmsg').textContent = auto ? 'Couldn’t read your list automatically. Tap Paste from Reminders to confirm.' : 'Nothing was pasted from the clipboard.';
+  if (auto) return;
   ta.value = '';
   snote.textContent = 'Couldn’t read the clipboard automatically. Tap and hold in the box below, choose Paste, then tap Update list.';
   sheet.classList.add('open'); ta.focus();
+}
+const AWAITKEY = 'shoplist:await';
+const RUNKEY = 'shoplist:listrun', NAMEKEY = 'shoplist:listname';
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+function listName(ask){
+  let n = lsGet(NAMEKEY);
+  if (!n || ask){
+    n = (prompt('Exact name of your list shortcut (the one that copies your Reminders lists):', n || '') || '').trim();
+    if (n) lsSet(NAMEKEY, n);
+  }
+  return n;
+}
+$('paste').addEventListener('click', () => {
+  const last = +lsGet(RUNKEY) || 0;
+  if (last && Date.now() - last < 2 * 60 * 1000){ lsSet(RUNKEY, ''); doPaste(false); return; }   // second tap: just read the clipboard
+  const n = listName(false);
+  if (!n){ doPaste(false); return; }
+  const now = Date.now(); lsSet(AWAITKEY, now); lsSet(RUNKEY, now);
+  $('addmsg').textContent = 'Running your list shortcut… when you come back, tap Paste if iOS asks.';
+  window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(n);
 });
+$('lname').addEventListener('click', () => { listName(true); });
+// After a sync, when you come back to the app, read the fresh list that your Update Groceries shortcut copied.
+function maybeAutoPaste(){
+  let t = 0; try { t = +localStorage.getItem(AWAITKEY) || 0; } catch (e) {}
+  if (!t || Date.now() - t > 10 * 60 * 1000) return;
+  try { localStorage.removeItem(AWAITKEY); } catch (e) {}
+  doPaste(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeAutoPaste(); });
+window.addEventListener('pageshow', maybeAutoPaste);
 $('reload').addEventListener('click', () => { window.location.href = window.location.pathname + '?v=' + Date.now(); });
 load(); render();
 </script>
