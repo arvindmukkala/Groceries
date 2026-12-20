@@ -68,7 +68,7 @@ textarea{width:100%;height:150px;font:inherit;border-radius:12px;border:1px soli
   <div class="seg"><button id="mStore">By store</button><button id="mAisle">By aisle</button></div>
   <input type="search" id="q" placeholder="Search items">
   <div id="list"></div>
-  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 30</span></p>
+  <p class="note">Each store is a Reminders list with the same name. Tap Sync to Reminders to add new items and remove ticked ones there. <span style="opacity:.6">Version 31</span></p>
   <div class="actions" style="margin-top:0"><button id="reload">Reload latest version</button><button id="lname">List shortcut name</button></div>
 </div>
 
@@ -428,7 +428,7 @@ async function doPaste(auto){
     }
     const r = importText(t);
     if (r.count){
-      lsSet('shoplist:listrun', '');
+      lsSet('shoplist:listrun', ''); $('paste').textContent = 'Paste from Reminders';
       const bits = ['Pasted ' + r.count + ' item' + (r.count === 1 ? '' : 's') + ' from the clipboard.'];
       if (r.kept) bits.push(r.kept + ' change' + (r.kept === 1 ? '' : 's') + ' not in Reminders yet. Tap Sync to send again.');
       if (r.ignored.length) bits.push('Ignored lists that aren’t in your stores: ' + r.ignored.join(', ') + '.');
@@ -466,6 +466,8 @@ $('paste').addEventListener('click', () => {
   const now = Date.now(); lsSet(AWAITKEY, now); lsSet(RUNKEY, now);
   $('addmsg').textContent = 'Running your list shortcut… when you come back, tap Paste if iOS asks.';
   window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(n);
+  // iOS doesn't always tell the page it was away, so also prompt for the load tap
+  setTimeout(() => { if (+lsGet(RUNKEY)){ $('paste').textContent = 'Load list now'; $('addmsg').textContent = 'When your list shortcut has finished, tap Load list now (and tap Paste if iOS asks).'; } }, 4000);
 });
 $('lname').addEventListener('click', () => { listName(true); });
 // After a sync, when you come back to the app, read the fresh list that your Update Groceries shortcut copied.
@@ -477,6 +479,7 @@ function maybeAutoPaste(){
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') maybeAutoPaste(); });
 window.addEventListener('pageshow', maybeAutoPaste);
+window.addEventListener('focus', maybeAutoPaste);
 $('reload').addEventListener('click', () => { window.location.href = window.location.pathname + '?v=' + Date.now(); });
 load(); render();
 </script>
